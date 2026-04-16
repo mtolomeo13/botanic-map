@@ -1,0 +1,822 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🌿 Botanic Gardens Food Adventure!</title>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+  :root {
+    --green: #3a8c4e;
+    --green-dark: #256338;
+    --green-light: #e8f5ec;
+    --yellow: #f5c842;
+    --orange: #f57c2b;
+    --pink: #f06292;
+    --blue: #42a5c8;
+    --purple: #9c6fdb;
+    --red: #e05252;
+    --teal: #26a69a;
+    --cream: #fffdf5;
+    --white: #ffffff;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Nunito', sans-serif;
+    background: var(--cream);
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* HEADER */
+  header {
+    background: linear-gradient(135deg, var(--green-dark) 0%, var(--green) 100%);
+    color: white;
+    padding: 10px 16px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-shrink: 0;
+    box-shadow: 0 3px 12px rgba(0,0,0,0.2);
+    position: relative;
+    overflow: hidden;
+  }
+
+  header::before {
+    content: "🌺🌿🦜🌸🌴🦋🌻🌿🌺";
+    position: absolute;
+    right: -10px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 1.2rem;
+    opacity: 0.3;
+    letter-spacing: 4px;
+    white-space: nowrap;
+  }
+
+  .header-icon {
+    font-size: 2.2rem;
+    animation: bounce 2s ease-in-out infinite;
+  }
+  @keyframes bounce {
+    0%,100% { transform: translateY(0); }
+    50% { transform: translateY(-4px); }
+  }
+
+  .header-text h1 {
+    font-size: 1.15rem;
+    font-weight: 900;
+    letter-spacing: -0.01em;
+    line-height: 1.1;
+  }
+  .header-text p {
+    font-size: 0.72rem;
+    opacity: 0.85;
+    font-weight: 600;
+    margin-top: 1px;
+  }
+
+  .header-stars {
+    margin-left: auto;
+    font-size: 1.3rem;
+    letter-spacing: 2px;
+    animation: twinkle 1.5s ease-in-out infinite alternate;
+  }
+  @keyframes twinkle { from { opacity: 0.6; } to { opacity: 1; } }
+
+  /* LAYOUT */
+  .main {
+    display: flex;
+    flex: 1;
+    overflow: hidden;
+  }
+
+  /* SIDEBAR */
+  .sidebar {
+    width: 290px;
+    flex-shrink: 0;
+    background: var(--white);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    box-shadow: 2px 0 10px rgba(0,0,0,0.08);
+    z-index: 5;
+  }
+
+  .sidebar-tabs {
+    display: flex;
+    border-bottom: 2px solid #eee;
+    flex-shrink: 0;
+  }
+
+  .tab-btn {
+    flex: 1;
+    padding: 9px 4px;
+    font-family: 'Nunito', sans-serif;
+    font-size: 0.72rem;
+    font-weight: 800;
+    cursor: pointer;
+    border: none;
+    background: #f5f5f5;
+    color: #888;
+    transition: all 0.2s;
+  }
+  .tab-btn.active {
+    background: white;
+    color: var(--green-dark);
+    border-bottom: 3px solid var(--green);
+  }
+  .tab-btn:hover:not(.active) { background: #ececec; }
+
+  .tab-panel {
+    display: none;
+    flex: 1;
+    overflow-y: auto;
+    flex-direction: column;
+  }
+  .tab-panel.active { display: flex; flex-direction: column; }
+  .tab-panel::-webkit-scrollbar { width: 4px; }
+  .tab-panel::-webkit-scrollbar-thumb { background: #ddd; border-radius: 2px; }
+
+  /* RESTAURANT CARDS */
+  .restaurant-card {
+    padding: 12px 14px;
+    border-bottom: 2px dashed #f0f0f0;
+    cursor: pointer;
+    transition: background 0.15s, transform 0.1s;
+    position: relative;
+  }
+  .restaurant-card:hover { background: var(--green-light); }
+  .restaurant-card.active {
+    background: var(--green-light);
+    border-left: 4px solid var(--green);
+  }
+
+  .card-row1 {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .card-emoji {
+    font-size: 2rem;
+    line-height: 1;
+    flex-shrink: 0;
+    filter: drop-shadow(0 2px 3px rgba(0,0,0,0.15));
+  }
+
+  .card-body { flex: 1; min-width: 0; }
+
+  .card-name {
+    font-size: 0.9rem;
+    font-weight: 900;
+    color: var(--green-dark);
+    line-height: 1.2;
+  }
+
+  .card-type {
+    font-size: 0.68rem;
+    font-weight: 700;
+    color: var(--orange);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    margin-top: 1px;
+  }
+
+  .card-dist {
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: var(--green);
+    margin-top: 3px;
+  }
+
+  .card-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-top: 6px;
+  }
+
+  .tag {
+    font-size: 0.62rem;
+    font-weight: 800;
+    padding: 2px 7px;
+    border-radius: 20px;
+    color: white;
+  }
+
+  .card-hours {
+    font-size: 0.65rem;
+    font-weight: 600;
+    color: #888;
+    margin-top: 5px;
+  }
+
+  .go-btn {
+    display: inline-block;
+    margin-top: 7px;
+    padding: 5px 12px;
+    background: var(--green);
+    color: white;
+    font-family: 'Nunito', sans-serif;
+    font-size: 0.7rem;
+    font-weight: 800;
+    border-radius: 20px;
+    text-decoration: none;
+    border: none;
+    cursor: pointer;
+    transition: background 0.15s, transform 0.1s;
+    box-shadow: 0 2px 6px rgba(58,140,78,0.35);
+  }
+  .go-btn:hover { background: var(--green-dark); transform: scale(1.05); }
+
+  /* DIRECTIONS PANEL */
+  #directions-panel {
+    padding: 14px;
+    flex: 1;
+  }
+
+  .dir-title {
+    font-size: 0.85rem;
+    font-weight: 900;
+    color: var(--green-dark);
+    margin-bottom: 10px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .dir-placeholder {
+    text-align: center;
+    padding: 30px 10px;
+    color: #bbb;
+    font-size: 0.8rem;
+    font-weight: 700;
+  }
+
+  .dir-placeholder .big-emoji {
+    font-size: 3rem;
+    display: block;
+    margin-bottom: 8px;
+  }
+
+  .step {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 12px;
+    align-items: flex-start;
+  }
+
+  .step-num {
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: var(--green);
+    color: white;
+    font-size: 0.75rem;
+    font-weight: 900;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    box-shadow: 0 2px 5px rgba(58,140,78,0.4);
+  }
+
+  .step-icon {
+    font-size: 1.3rem;
+    flex-shrink: 0;
+    margin-top: 1px;
+  }
+
+  .step-text {
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: #333;
+    line-height: 1.4;
+    padding-top: 3px;
+  }
+
+  .step-text em {
+    color: var(--green-dark);
+    font-style: normal;
+  }
+
+  .dir-dest {
+    background: var(--green-light);
+    border: 2px solid var(--green);
+    border-radius: 12px;
+    padding: 10px 12px;
+    margin-top: 4px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .dir-dest-emoji { font-size: 2rem; }
+
+  .dir-dest-text {
+    font-size: 0.8rem;
+    font-weight: 800;
+    color: var(--green-dark);
+  }
+
+  .dir-dest-sub {
+    font-size: 0.68rem;
+    font-weight: 600;
+    color: #666;
+    margin-top: 2px;
+  }
+
+  .dir-gmaps {
+    display: block;
+    margin-top: 12px;
+    padding: 8px;
+    background: var(--orange);
+    color: white;
+    font-family: 'Nunito', sans-serif;
+    font-weight: 800;
+    font-size: 0.75rem;
+    border-radius: 10px;
+    text-align: center;
+    text-decoration: none;
+    box-shadow: 0 2px 8px rgba(245,124,43,0.4);
+    transition: background 0.15s, transform 0.1s;
+    border: none;
+    cursor: pointer;
+    width: 100%;
+  }
+  .dir-gmaps:hover { background: #d96a1a; transform: scale(1.02); }
+
+  /* MAP */
+  #map {
+    flex: 1;
+    z-index: 1;
+  }
+
+  /* LEAFLET OVERRIDES */
+  .leaflet-popup-content-wrapper {
+    border-radius: 16px !important;
+    box-shadow: 0 6px 24px rgba(0,0,0,0.2) !important;
+    border: 3px solid white;
+    padding: 0;
+    overflow: hidden;
+  }
+  .leaflet-popup-content { margin: 0 !important; min-width: 210px; }
+  .leaflet-popup-tip-container { display: none; }
+
+  .pop-header {
+    padding: 12px 14px 10px;
+    color: white;
+    text-align: center;
+  }
+  .pop-emoji { font-size: 2.5rem; display: block; margin-bottom: 4px; }
+  .pop-name { font-size: 0.95rem; font-weight: 900; line-height: 1.2; }
+  .pop-type { font-size: 0.65rem; font-weight: 700; opacity: 0.85; margin-top: 2px; text-transform: uppercase; letter-spacing: 0.05em; }
+
+  .pop-body { padding: 10px 14px 12px; background: white; }
+  .pop-dist { font-size: 0.75rem; font-weight: 800; color: var(--green); margin-bottom: 5px; }
+  .pop-desc { font-size: 0.72rem; font-weight: 600; color: #555; line-height: 1.4; margin-bottom: 8px; }
+  .pop-hours { font-size: 0.65rem; font-weight: 700; color: #999; margin-bottom: 8px; }
+
+  .pop-btn {
+    display: block;
+    padding: 7px;
+    border-radius: 10px;
+    text-align: center;
+    font-family: 'Nunito', sans-serif;
+    font-size: 0.72rem;
+    font-weight: 800;
+    text-decoration: none;
+    border: none;
+    cursor: pointer;
+    margin-bottom: 5px;
+    transition: opacity 0.15s;
+  }
+  .pop-btn:hover { opacity: 0.88; }
+
+  /* Fun marker */
+  .fun-marker {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    border: 3px solid white;
+    box-shadow: 0 3px 10px rgba(0,0,0,0.25);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.3rem;
+    cursor: pointer;
+    transition: transform 0.15s;
+  }
+  .fun-marker:hover { transform: scale(1.15); }
+
+  .start-marker {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    background: var(--green-dark);
+    border: 4px solid var(--yellow);
+    box-shadow: 0 3px 12px rgba(0,0,0,0.3);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.4rem;
+  }
+
+  .dist-badge {
+    position: absolute;
+    top: -6px;
+    right: -6px;
+    background: var(--yellow);
+    color: var(--green-dark);
+    font-size: 0.58rem;
+    font-weight: 900;
+    padding: 1px 5px;
+    border-radius: 10px;
+    white-space: nowrap;
+    border: 1.5px solid white;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-icon">🗺️</div>
+  <div class="header-text">
+    <h1>Botanic Gardens Food Adventure! 🌿</h1>
+    <p>Find yummy food right inside the gardens ✨</p>
+  </div>
+  <div class="header-stars">⭐🌟⭐</div>
+</header>
+
+<div class="main">
+  <div class="sidebar">
+    <div class="sidebar-tabs">
+      <button class="tab-btn active" onclick="switchTab('restaurants')">🍽️ Restaurants</button>
+      <button class="tab-btn" onclick="switchTab('directions')">🧭 Directions</button>
+    </div>
+
+    <div class="tab-panel active" id="tab-restaurants">
+      <!-- Cards injected here -->
+    </div>
+
+    <div class="tab-panel" id="tab-directions">
+      <div id="directions-panel">
+        <div class="dir-placeholder">
+          <span class="big-emoji">👆</span>
+          Pick a restaurant from the<br><strong>Restaurants tab</strong><br>to see walking directions!
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="map"></div>
+</div>
+
+<script>
+// ── DATA ─────────────────────────────────────────────────────────────────────
+const START = { lat: 1.3138, lng: 103.8159, name: "Tanglin Gate (Main Entrance)" };
+
+const places = [
+  {
+    id: 0,
+    name: "Fusion Spoon",
+    emoji: "🍜",
+    type: "Food Court",
+    desc: "Huge food court with local faves, Western and Japanese food. Most meals under $10!",
+    address: "1 Cluny Rd, Tanglin Gate, Basement",
+    hours: "⏰ Weekdays 9am–9pm · Weekends 7:30am–9:30pm",
+    distM: 80,
+    lat: 1.3132,
+    lng: 103.8155,
+    color: "#f57c2b",
+    tags: ["Halal ✅", "Cheap 💰", "Family 👨‍👩‍👧"],
+    steps: [
+      { icon: "🚪", text: "Enter through <em>Tanglin Gate</em> (the main entrance)" },
+      { icon: "⬇️", text: "Walk straight ahead and go down the stairs or ramp to <em>Basement Level</em>" },
+      { icon: "🍜", text: "You've arrived! <em>Fusion Spoon</em> is right there — you can smell the food!" }
+    ]
+  },
+  {
+    id: 1,
+    name: "Sprouts Food Place",
+    emoji: "🥗",
+    type: "Food Court",
+    desc: "Multi-stall hawker court at Cluny Court building with lots of choice. Opens early!",
+    address: "Cluny Court, 501 Bukit Timah Rd",
+    hours: "⏰ Daily 7am–9:30pm",
+    distM: 300,
+    lat: 1.3197,
+    lng: 103.8135,
+    color: "#3a8c4e",
+    tags: ["Halal options 🌙", "Budget 💰", "Early bird 🐦"],
+    steps: [
+      { icon: "🚪", text: "Enter through <em>Tanglin Gate</em>" },
+      { icon: "⬆️", text: "Turn right and walk along the main path towards <em>Bukit Timah Road</em>" },
+      { icon: "🏢", text: "In about 5 minutes you'll see the <em>Cluny Court building</em> on your right, just outside the Gardens" },
+      { icon: "🥗", text: "<em>Sprouts Food Place</em> is inside — look for the food smells! 😄" }
+    ]
+  },
+  {
+    id: 2,
+    name: "Wildseed Cafe",
+    emoji: "☕",
+    type: "Café",
+    desc: "Beautiful modern café inside The Garage building with lovely garden views. Great for brunch!",
+    address: "50 Cluny Park Rd, The Garage",
+    hours: "⏰ Mon–Fri 8am–10pm · Sat–Sun 7:30am–10pm",
+    distM: 650,
+    lat: 1.3210,
+    lng: 103.8152,
+    color: "#42a5c8",
+    tags: ["All day ☀️", "Brunch 🥞", "Pretty views 🌿"],
+    steps: [
+      { icon: "🚪", text: "Enter the gardens at <em>Bukit Timah Gate</em> (near the MRT station)" },
+      { icon: "👣", text: "Walk straight down the main path into the gardens for about <em>3 minutes</em>" },
+      { icon: "🏡", text: "Look for <em>The Garage</em> — a cool old building on your left surrounded by trees" },
+      { icon: "☕", text: "<em>Wildseed Cafe</em> is on the ground floor. Find a table and enjoy! 🌿" }
+    ]
+  },
+  {
+    id: 3,
+    name: "il Giardino",
+    emoji: "🍕",
+    type: "Italian",
+    desc: "Italian small plates inside The Garage. Perfect for sharing pizzas and pasta with family!",
+    address: "50 Cluny Park Rd, The Garage (Level 2)",
+    hours: "⏰ Wed–Fri dinner · Sat–Sun brunch & dinner",
+    distM: 650,
+    lat: 1.3212,
+    lng: 103.8151,
+    color: "#e05252",
+    tags: ["Italian 🇮🇹", "Sharing plates 🍽️", "Weekends 📅"],
+    steps: [
+      { icon: "🚪", text: "Enter at <em>Bukit Timah Gate</em> near the MRT" },
+      { icon: "👣", text: "Walk down the main path for about <em>3–4 minutes</em>" },
+      { icon: "🏡", text: "Find <em>The Garage building</em> on your left (same building as Wildseed Cafe!)" },
+      { icon: "🪜", text: "Head up to <em>Level 2</em> — that's where il Giardino is hiding! 🍕" }
+    ]
+  },
+  {
+    id: 4,
+    name: "Park Side",
+    emoji: "🌅",
+    type: "All-Day Café",
+    desc: "Brand new café that opened Feb 2026 at Nassim Entrance! Fresh food with garden views.",
+    address: "Nassim Entrance, Singapore Botanic Gardens",
+    hours: "⏰ Mon–Thu 8am–7pm · Fri–Sun 8am–9pm",
+    distM: 900,
+    lat: 1.3095,
+    lng: 103.8195,
+    color: "#9c6fdb",
+    tags: ["NEW! 🆕", "Garden views 🌳", "All day ☀️"],
+    steps: [
+      { icon: "🚪", text: "Enter at <em>Tanglin Gate</em> and walk into the gardens" },
+      { icon: "🦢", text: "Follow the path past <em>Swan Lake</em> — look out for the swans! 🦢" },
+      { icon: "🌺", text: "Keep walking through the <em>Nassim Zone</em> — you'll pass pretty flower gardens" },
+      { icon: "🌅", text: "You'll spot <em>Park Side</em> at the Nassim Entrance area after about <em>12–15 minutes</em>. Brand new!" }
+    ]
+  },
+  {
+    id: 5,
+    name: "Small Batch",
+    emoji: "🥐",
+    type: "Café",
+    desc: "Super cool Bali-vibes café at Jacob Ballas Children's Garden. Kids love it here!",
+    address: "1H Cluny Rd, Jacob Ballas Children's Garden",
+    hours: "⏰ Tue–Fri 9am–6pm · Sat–Sun 8am–6pm · Closed Mon",
+    distM: 750,
+    lat: 1.3228,
+    lng: 103.8128,
+    color: "#f06292",
+    tags: ["Kids love it 👶", "Bali vibes 🌴", "Muslim-owned 🌙"],
+    steps: [
+      { icon: "🚪", text: "Enter at <em>Bukit Timah Gate</em> (right next to Botanic Gardens MRT, Exit A)" },
+      { icon: "🌲", text: "Walk into the gardens — you'll pass the <em>Eco-Lake</em>. Look for turtles! 🐢" },
+      { icon: "🎠", text: "Follow signs to <em>Jacob Ballas Children's Garden</em> — about 10 minutes walk" },
+      { icon: "🥐", text: "<em>Small Batch</em> is right at the entrance of the children's garden. Can't miss it!" }
+    ]
+  },
+  {
+    id: 6,
+    name: "Ice Cream Man & Friends",
+    emoji: "🍦",
+    type: "Ice Cream",
+    desc: "Everyone's favourite stop! Ice cream kiosk in the gardens. Perfect after a walk in the heat!",
+    address: "Inside Singapore Botanic Gardens (Central area)",
+    hours: "⏰ Weekdays 9am–7pm · Weekends 7am–7pm",
+    distM: 500,
+    lat: 1.3148,
+    lng: 103.8175,
+    color: "#f5c842",
+    tags: ["Kids fave 🌟", "Sweet treats 🍭", "Every day 📅"],
+    steps: [
+      { icon: "🚪", text: "Enter at <em>Tanglin Gate</em> — the main entrance" },
+      { icon: "👣", text: "Follow the main path into the gardens, passing <em>Swan Lake</em> on your left" },
+      { icon: "👃", text: "Follow the smell of ice cream... just kidding! Head towards the <em>Central area</em> near the Bandstand" },
+      { icon: "🍦", text: "Look for the <em>Ice Cream Man kiosk</em> — then cool down and celebrate your walk! 🎉" }
+    ]
+  },
+  {
+    id: 7,
+    name: "Pangium",
+    emoji: "⭐",
+    type: "Fine Dining",
+    desc: "Michelin-level Peranakan tasting menu. A very special treat — book way in advance! (Ages 8+)",
+    address: "The Orangery, Gallop Extension",
+    hours: "⏰ Thu–Sat lunch & dinner · Must book ahead!",
+    distM: 1100,
+    lat: 1.3080,
+    lng: 103.8135,
+    color: "#26a69a",
+    tags: ["Michelin ⭐", "Special occasion 🎉", "Book ahead 📞"],
+    steps: [
+      { icon: "🚪", text: "Enter via the <em>Gallop Extension entrance</em> off Tyersall Avenue (best by taxi/Grab)" },
+      { icon: "🌳", text: "Walk through the Gallop Extension — gorgeous new part of the gardens!" },
+      { icon: "🏛️", text: "Look for <em>The Orangery</em> — a beautiful building with 180° garden views" },
+      { icon: "⭐", text: "<em>Pangium</em> is inside. Don't forget to book weeks ahead — it gets full fast!" }
+    ]
+  }
+];
+
+// ── MAP INIT ──────────────────────────────────────────────────────────────────
+const map = L.map('map', {
+  center: [1.3155, 103.8155],
+  zoom: 15,
+  zoomControl: true
+});
+
+L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+  attribution: '© OpenStreetMap © CARTO',
+  maxZoom: 19
+}).addTo(map);
+
+// Start marker
+const startIcon = L.divIcon({
+  html: `<div class="start-marker">🌿</div>`,
+  className: '',
+  iconSize: [44, 44],
+  iconAnchor: [22, 22],
+  popupAnchor: [0, -25]
+});
+L.marker([START.lat, START.lng], { icon: startIcon })
+  .addTo(map)
+  .bindPopup(`<div style="font-family:Nunito,sans-serif;padding:10px;text-align:center;"><div style="font-size:1.8rem">🌿</div><div style="font-weight:900;color:#256338;font-size:0.9rem;">Tanglin Gate</div><div style="font-size:0.7rem;color:#777;font-weight:600;">Main Entrance — Start here!</div></div>`);
+
+// ── BUILD SIDEBAR CARDS ───────────────────────────────────────────────────────
+const listEl = document.getElementById('tab-restaurants');
+
+places.forEach((p, i) => {
+  const card = document.createElement('div');
+  card.className = 'restaurant-card';
+  card.id = `card-${i}`;
+
+  const walk = p.distM < 1000
+    ? `${p.distM}m · ~${Math.round(p.distM/75)} min walk`
+    : `${(p.distM/1000).toFixed(1)}km · ~${Math.round(p.distM/75)} min walk`;
+
+  card.innerHTML = `
+    <div class="card-row1">
+      <div class="card-emoji">${p.emoji}</div>
+      <div class="card-body">
+        <div class="card-name">${p.name}</div>
+        <div class="card-type">${p.type}</div>
+        <div class="card-dist">📍 ${walk}</div>
+      </div>
+    </div>
+    <div class="card-tags">
+      ${p.tags.map(t => `<span class="tag" style="background:${p.color}">${t}</span>`).join('')}
+    </div>
+    <div class="card-hours">${p.hours}</div>
+    <button class="go-btn" onclick="showDirections(${i}); event.stopPropagation();">
+      🧭 Show Directions
+    </button>
+  `;
+
+  card.addEventListener('click', () => selectPlace(i));
+  listEl.appendChild(card);
+});
+
+// ── MARKERS ───────────────────────────────────────────────────────────────────
+const markers = [];
+
+places.forEach((p, i) => {
+  const walk = p.distM < 1000
+    ? `${p.distM}m · ~${Math.round(p.distM/75)} min`
+    : `${(p.distM/1000).toFixed(1)}km · ~${Math.round(p.distM/75)} min`;
+
+  const icon = L.divIcon({
+    html: `<div class="fun-marker" style="background:${p.color}">
+             ${p.emoji}
+             <span class="dist-badge">${p.distM < 1000 ? p.distM+'m' : (p.distM/1000).toFixed(1)+'km'}</span>
+           </div>`,
+    className: '',
+    iconSize: [40, 40],
+    iconAnchor: [20, 20],
+    popupAnchor: [0, -22]
+  });
+
+  const popup = L.popup({ maxWidth: 240, minWidth: 215, closeButton: true }).setContent(`
+    <div>
+      <div class="pop-header" style="background:${p.color}">
+        <span class="pop-emoji">${p.emoji}</span>
+        <div class="pop-name">${p.name}</div>
+        <div class="pop-type">${p.type}</div>
+      </div>
+      <div class="pop-body">
+        <div class="pop-dist">📍 ${walk}</div>
+        <div class="pop-desc">${p.desc}</div>
+        <div class="pop-hours">${p.hours}</div>
+        <button class="pop-btn" style="background:${p.color};color:white;" onclick="showDirections(${i})">
+          🧭 Walking Directions
+        </button>
+        <a href="https://www.google.com/maps/dir/1.3138,103.8159/${p.lat},${p.lng}" target="_blank" class="pop-btn" style="background:#555;color:white;">
+          📱 Open in Google Maps
+        </a>
+      </div>
+    </div>
+  `);
+
+  const m = L.marker([p.lat, p.lng], { icon }).addTo(map).bindPopup(popup);
+  m.on('click', () => {
+    selectPlace(i, false);
+    document.getElementById(`card-${i}`).scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  });
+  markers.push(m);
+});
+
+// ── STATE ─────────────────────────────────────────────────────────────────────
+let activeIdx = null;
+
+function selectPlace(i, panMap = true) {
+  if (activeIdx !== null) {
+    document.getElementById(`card-${activeIdx}`).classList.remove('active');
+  }
+  activeIdx = i;
+  document.getElementById(`card-${i}`).classList.add('active');
+  if (panMap) {
+    map.setView([places[i].lat, places[i].lng], 16, { animate: true });
+    markers[i].openPopup();
+  }
+}
+
+function showDirections(i) {
+  selectPlace(i);
+  switchTab('directions');
+
+  const p = places[i];
+  const walk = p.distM < 1000
+    ? `${p.distM}m · about ${Math.round(p.distM/75)} minutes`
+    : `${(p.distM/1000).toFixed(1)}km · about ${Math.round(p.distM/75)} minutes`;
+
+  const stepsHTML = p.steps.map((s, idx) => `
+    <div class="step">
+      <div class="step-num">${idx + 1}</div>
+      <div class="step-icon">${s.icon}</div>
+      <div class="step-text">${s.text}</div>
+    </div>
+  `).join('');
+
+  document.getElementById('directions-panel').innerHTML = `
+    <div class="dir-title">${p.emoji} Walking to ${p.name}</div>
+    <div style="font-size:0.72rem;font-weight:700;color:#888;margin-bottom:12px;">📍 ${walk} from Tanglin Gate</div>
+
+    <div class="step">
+      <div class="step-num">🟢</div>
+      <div class="step-icon">🚶</div>
+      <div class="step-text">Start at <em>Singapore Botanic Gardens — Tanglin Gate</em></div>
+    </div>
+
+    ${stepsHTML}
+
+    <div class="dir-dest">
+      <div class="dir-dest-emoji">${p.emoji}</div>
+      <div>
+        <div class="dir-dest-text">You made it to ${p.name}! 🎉</div>
+        <div class="dir-dest-sub">${p.address}</div>
+      </div>
+    </div>
+
+    <a href="https://www.google.com/maps/dir/1.3138,103.8159/${p.lat},${p.lng}" target="_blank" class="dir-gmaps">
+      📱 Open Turn-by-Turn in Google Maps
+    </a>
+  `;
+}
+
+function switchTab(name) {
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.getElementById(`tab-${name}`).classList.add('active');
+
+  const btns = document.querySelectorAll('.tab-btn');
+  if (name === 'restaurants') btns[0].classList.add('active');
+  else btns[1].classList.add('active');
+}
+</script>
+</body>
+</html>
